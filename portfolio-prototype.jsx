@@ -691,14 +691,16 @@ function RotatingText({ words, color, visible }) {
   const [animState, setAnimState] = useState("in"); // "in" | "out"
   useEffect(() => {
     if (!visible) return;
+    let swapTimer = null;
     const interval = setInterval(() => {
       setAnimState("out");
-      setTimeout(() => {
+      clearTimeout(swapTimer);
+      swapTimer = setTimeout(() => {
         setIdx((prev) => (prev + 1) % words.length);
         setAnimState("in");
       }, 500);
     }, 5000);
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); clearTimeout(swapTimer); };
   }, [visible, words.length]);
   return (
     <span style={{
@@ -1046,6 +1048,8 @@ function SomanluEditions({ t }) {
   const [lbVisible, setLbVisible] = useState(false);
   const [lbIdx, setLbIdx] = useState(0);
   const closeBtnRef = useRef(null);
+  const lbTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(lbTimerRef.current), []);
 
   const editions = [
     {vol:"v.5 n.1",year:"Jan–Jun 2005",desc:"First edition under the new editorial design. Vibrant orange palette with Amazonian folk art motifs and photographic collage.",link:"https://periodicos.ufam.edu.br/index.php/somanlu/issue/view/37",cover:SOM_V5N1},
@@ -1057,29 +1061,29 @@ function SomanluEditions({ t }) {
     {vol:"v.7 n.3 Special Edition",year:"2007",desc:"Special edition dedicated to the Mostra Amazônica do Filme Etnográfico. High-contrast cover with documentary photography and bold typographic treatment.",link:"https://periodicos.ufam.edu.br/index.php/somanlu/issue/view/20",cover:SOM_V7N3}
   ];
 
+  const lbEd = editions[lbIdx];
+
   const openLightbox = useCallback((ed) => {
     const idx = editions.findIndex(e => e.vol === ed.vol);
+    clearTimeout(lbTimerRef.current);
     setLbIdx(idx);
     setLightbox(ed);
-    setTimeout(() => { setLbVisible(true); if(closeBtnRef.current) closeBtnRef.current.focus(); }, 20);
+    lbTimerRef.current = setTimeout(() => { setLbVisible(true); if(closeBtnRef.current) closeBtnRef.current.focus(); }, 20);
   }, []);
 
   const closeLightbox = useCallback(() => {
+    clearTimeout(lbTimerRef.current);
     setLbVisible(false);
-    setTimeout(() => setLightbox(null), 280);
+    lbTimerRef.current = setTimeout(() => setLightbox(null), 280);
   }, []);
 
   const goNext = useCallback(() => {
-    const next = (lbIdx + 1) % editions.length;
-    setLbIdx(next);
-    setLightbox(editions[next]);
-  }, [lbIdx]);
+    setLbIdx((i) => (i + 1) % editions.length);
+  }, []);
 
   const goPrev = useCallback(() => {
-    const prev = (lbIdx - 1 + editions.length) % editions.length;
-    setLbIdx(prev);
-    setLightbox(editions[prev]);
-  }, [lbIdx]);
+    setLbIdx((i) => (i - 1 + editions.length) % editions.length);
+  }, []);
 
   useEffect(() => {
     if (!lightbox) return;
@@ -1105,7 +1109,7 @@ function SomanluEditions({ t }) {
     {lightbox && <div
       role="dialog"
       aria-modal="true"
-      aria-label={"Somanlu " + lightbox.vol}
+      aria-label={"Somanlu " + lbEd.vol}
       onClick={closeLightbox}
       style={{
         position:"fixed",top:0,left:0,right:0,bottom:0,zIndex:9999,
@@ -1134,7 +1138,7 @@ function SomanluEditions({ t }) {
         transition:"transform 0.32s cubic-bezier(0.16,1,0.3,1), opacity 0.28s ease-out",
         cursor:"default"
       }}>
-        <img src={lightbox.cover} alt={lightbox.vol} style={{
+        <img src={lbEd.cover} alt={lbEd.vol} style={{
           width:"100%",display:"block",borderRadius:12,
           boxShadow:"0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.06)"
         }} />
@@ -1142,10 +1146,10 @@ function SomanluEditions({ t }) {
         {/* Caption */}
         <div style={{textAlign:"center",marginTop:20}}>
           <div style={{fontSize:18,fontWeight:600,color:"rgba(255,255,255,0.92)",letterSpacing:"-0.3px"}}>
-            Somanlu {lightbox.vol}
+            Somanlu {lbEd.vol}
           </div>
           <div style={{fontSize:14,fontWeight:400,color:"rgba(255,255,255,0.45)",marginTop:4}}>
-            {lightbox.year}
+            {lbEd.year}
           </div>
           <div style={{fontSize:12,color:"rgba(255,255,255,0.3)",marginTop:8}}>
             {lbIdx + 1} / {editions.length}
@@ -1415,7 +1419,7 @@ export default function Portfolio() {
   const [introRef, introVis] = useScrollReveal(0.1);
   const [statsRef, statsVis] = useScrollReveal(0.01);
 
-  const navigate = useCallback((p) => { setPage(p); window.location.hash = p; window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
+  const navigate = useCallback((p) => { setPage(p); if (window.location.hash !== "#" + p) window.location.hash = p; window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
 
   useEffect(() => {
     const onHash = () => { const h = window.location.hash.replace("#", ""); if (isValidPage(h)) setPage(h); };
@@ -1433,7 +1437,7 @@ export default function Portfolio() {
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
           {navItems.map(n => <NavLink key={n.key} label={n.label} active={page === n.key || (n.key === "work" && page.startsWith("cs-"))} onClick={() => navigate(n.key)} t={t} />)}
-          <ThemeToggle dark={dark} onToggle={() => setDark(!dark)} t={t} />
+          <ThemeToggle dark={dark} onToggle={() => setDark((d) => !d)} t={t} />
         </div>
       </div>
     </nav>
@@ -1616,7 +1620,7 @@ export default function Portfolio() {
                 <p style={{ fontSize: 16, color: t.textHi, lineHeight: "24px", margin: "16px 0 0 0" }}>What connects all of it: I lead with research, I design inside constraints, and I believe the system you leave behind matters more than the screens you ship. I've published peer-reviewed work on design heuristics, led teams of 4-12, and built products across iGaming, health tech, and e-commerce that have reached players and patients across Europe and Latin America.</p>
                 <p style={{ fontSize: 16, color: t.textHi, lineHeight: "24px", margin: "16px 0 0 0" }}>Today I'm a Senior UX/UI Designer & Researcher based in Stockholm, bilingual in English and Portuguese, holding dual Swedish-Brazilian citizenship, and always looking for the next hard problem worth solving.</p>
                 <div style={{ paddingTop: 8, marginTop: 16 }}>
-                  <MagneticButton t={t} style={{ background: t.accentPrimary, color: "#fff", border: "none", borderRadius: 8, padding: "12px 24px", fontSize: 16, fontWeight: 500, cursor: "pointer" }}>↓  Download Resume (PDF)</MagneticButton>
+                  <MagneticButton t={t} onClick={() => { const a = document.createElement('a'); a.href = 'Resume_Raisa_Pierre.pdf?v=' + Date.now(); a.download = 'Resume_Raisa_Pierre.pdf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }} style={{ background: t.accentPrimary, color: "#fff", border: "none", borderRadius: 8, padding: "12px 24px", fontSize: 16, fontWeight: 500, cursor: "pointer" }}>↓  Download Resume (PDF)</MagneticButton>
                 </div>
               </StaggerGroup>
             </div>

@@ -397,7 +397,7 @@ export default function Portfolio() {
           {navItems.map(n => (
             <NavLink key={n.key} label={n.label} active={page === n.key} onClick={() => navigate(n.key)} t={t} />
           ))}
-          <ThemeToggle dark={dark} onToggle={() => setDark(!dark)} t={t} />
+          <ThemeToggle dark={dark} onToggle={() => setDark((d) => !d)} t={t} />
         </div>
       </div>
     </nav>
